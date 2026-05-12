@@ -18,6 +18,82 @@ const CropPrediction = () => {
 
   const recognitionRef = useRef(null)
 
+  // Location data states
+  const [states, setStates] = useState([])
+  const [districts, setDistricts] = useState([])
+  const [wards, setWards] = useState([])
+  const [loadingStates, setLoadingStates] = useState(false)
+  const [loadingDistricts, setLoadingDistricts] = useState(false)
+  const [loadingWards, setLoadingWards] = useState(false)
+
+  // Fetch states on component mount
+  useEffect(() => {
+    const fetchStates = async () => {
+      setLoadingStates(true)
+      try {
+        const response = await fetch('http://localhost:4000/api/locations/states')
+        const data = await response.json()
+        if (data.success) {
+          setStates(data.data.states)
+        }
+      } catch (error) {
+        console.error('Error fetching states:', error)
+      } finally {
+        setLoadingStates(false)
+      }
+    }
+    fetchStates()
+  }, [])
+
+  // Fetch districts when state changes
+  useEffect(() => {
+    if (formData.state) {
+      const fetchDistricts = async () => {
+        setLoadingDistricts(true)
+        try {
+          const response = await fetch(`http://localhost:4000/api/locations/districts/${formData.state}`)
+          const data = await response.json()
+          if (data.success) {
+            setDistricts(data.data.districts)
+          }
+        } catch (error) {
+          console.error('Error fetching districts:', error)
+        } finally {
+          setLoadingDistricts(false)
+        }
+      }
+      fetchDistricts()
+      // Reset district and ward when state changes
+      setFormData(prev => ({ ...prev, district: '', block: '', village: '' }))
+      setDistricts([])
+      setWards([])
+    }
+  }, [formData.state])
+
+  // Fetch wards when district changes
+  useEffect(() => {
+    if (formData.district) {
+      const fetchWards = async () => {
+        setLoadingWards(true)
+        try {
+          const response = await fetch(`http://localhost:4000/api/locations/wards/${formData.district}`)
+          const data = await response.json()
+          if (data.success) {
+            setWards(data.data.wards)
+          }
+        } catch (error) {
+          console.error('Error fetching wards:', error)
+        } finally {
+          setLoadingWards(false)
+        }
+      }
+      fetchWards()
+      // Reset block and village when district changes
+      setFormData(prev => ({ ...prev, block: '', village: '' }))
+      setWards([])
+    }
+  }, [formData.district])
+
   const locationData = {
     "Bihar": {
       "Sitamarhi": {

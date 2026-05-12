@@ -28,6 +28,13 @@ const Signup = () => {
 
   const [theme, setTheme] = useState('light')
 
+  const [states, setStates] = useState([])
+  const [districts, setDistricts] = useState([])
+  const [wards, setWards] = useState([])
+  const [loadingStates, setLoadingStates] = useState(false)
+  const [loadingDistricts, setLoadingDistricts] = useState(false)
+  const [loadingWards, setLoadingWards] = useState(false)
+
   const translations = {
 
     en: {
@@ -229,6 +236,74 @@ const Signup = () => {
     }
 
   }, [theme])
+
+  // Fetch states on component mount
+  useEffect(() => {
+    const fetchStates = async () => {
+      setLoadingStates(true)
+      try {
+        const response = await fetch('http://localhost:4000/api/locations/states')
+        const data = await response.json()
+        if (data.success) {
+          setStates(data.data.states)
+        }
+      } catch (error) {
+        console.error('Error fetching states:', error)
+      } finally {
+        setLoadingStates(false)
+      }
+    }
+    fetchStates()
+  }, [])
+
+  // Fetch districts when state changes
+  useEffect(() => {
+    if (formData.state) {
+      const fetchDistricts = async () => {
+        setLoadingDistricts(true)
+        try {
+          const response = await fetch(`http://localhost:4000/api/locations/districts/${formData.state}`)
+          const data = await response.json()
+          if (data.success) {
+            setDistricts(data.data.districts)
+          }
+        } catch (error) {
+          console.error('Error fetching districts:', error)
+        } finally {
+          setLoadingDistricts(false)
+        }
+      }
+      fetchDistricts()
+      // Reset district and ward when state changes
+      setFormData(prev => ({ ...prev, district: '', ward: '' }))
+      setDistricts([])
+      setWards([])
+    }
+  }, [formData.state])
+
+  // Fetch wards when district changes
+  useEffect(() => {
+    if (formData.district) {
+      const fetchWards = async () => {
+        setLoadingWards(true)
+        try {
+          const response = await fetch(`http://localhost:4000/api/locations/wards/${formData.district}`)
+          const data = await response.json()
+          if (data.success) {
+            setWards(data.data.wards)
+          }
+        } catch (error) {
+          console.error('Error fetching wards:', error)
+        } finally {
+          setLoadingWards(false)
+        }
+      }
+      fetchWards()
+      // Reset ward when district changes
+      setFormData(prev => ({ ...prev, ward: '' }))
+      setWards([])
+    }
+  }, [formData.district])
 
   const calculatePasswordStrength = (
     password
@@ -657,13 +732,12 @@ const Signup = () => {
                 {t.stateLabel}
               </label>
 
-              <input
-                type="text"
+              <select
                 id="state"
                 name="state"
                 value={formData.state}
                 onChange={handleInputChange}
-                placeholder={t.statePlaceholder}
+                disabled={loadingStates}
                 className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all ${
                   errors.state
                     ? 'border-red-500 focus:ring-red-500'
@@ -671,7 +745,16 @@ const Signup = () => {
                     ? 'border-gray-600 bg-gray-700 text-white'
                     : 'border-gray-300'
                 }`}
-              />
+              >
+                <option value="">
+                  {loadingStates ? 'Loading states...' : t.statePlaceholder}
+                </option>
+                {states.map((state) => (
+                  <option key={state._id} value={state.name}>
+                    {state.name}
+                  </option>
+                ))}
+              </select>
 
               {errors.state && (
                 <p className="mt-1 text-sm text-red-500">{errors.state}</p>
@@ -692,13 +775,12 @@ const Signup = () => {
                 {t.districtLabel}
               </label>
 
-              <input
-                type="text"
+              <select
                 id="district"
                 name="district"
                 value={formData.district}
                 onChange={handleInputChange}
-                placeholder={t.districtPlaceholder}
+                disabled={loadingDistricts || !formData.state}
                 className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all ${
                   errors.district
                     ? 'border-red-500 focus:ring-red-500'
@@ -706,7 +788,20 @@ const Signup = () => {
                     ? 'border-gray-600 bg-gray-700 text-white'
                     : 'border-gray-300'
                 }`}
-              />
+              >
+                <option value="">
+                  {loadingDistricts
+                    ? 'Loading districts...'
+                    : !formData.state
+                    ? 'Select a state first'
+                    : t.districtPlaceholder}
+                </option>
+                {districts.map((district) => (
+                  <option key={district._id} value={district.name}>
+                    {district.name}
+                  </option>
+                ))}
+              </select>
 
               {errors.district && (
                 <p className="mt-1 text-sm text-red-500">{errors.district}</p>
@@ -727,13 +822,12 @@ const Signup = () => {
                 {t.wardLabel}
               </label>
 
-              <input
-                type="text"
+              <select
                 id="ward"
                 name="ward"
                 value={formData.ward}
                 onChange={handleInputChange}
-                placeholder={t.wardPlaceholder}
+                disabled={loadingWards || !formData.district}
                 className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all ${
                   errors.ward
                     ? 'border-red-500 focus:ring-red-500'
@@ -741,7 +835,20 @@ const Signup = () => {
                     ? 'border-gray-600 bg-gray-700 text-white'
                     : 'border-gray-300'
                 }`}
-              />
+              >
+                <option value="">
+                  {loadingWards
+                    ? 'Loading wards...'
+                    : !formData.district
+                    ? 'Select a district first'
+                    : t.wardPlaceholder}
+                </option>
+                {wards.map((ward) => (
+                  <option key={ward._id} value={ward.name}>
+                    {ward.name} ({ward.type})
+                  </option>
+                ))}
+              </select>
 
               {errors.ward && (
                 <p className="mt-1 text-sm text-red-500">{errors.ward}</p>

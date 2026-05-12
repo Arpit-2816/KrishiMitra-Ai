@@ -55,15 +55,17 @@ const seedDatabase = async () => {
     for (const [stateName, stateDistricts] of Object.entries(indiaWards)) {
       const state = states.find(s => s.name === stateName);
       if (state) {
-        for (const [districtName, wards] of Object.entries(stateDistricts)) {
+        for (const [districtName, districtWards] of Object.entries(stateDistricts)) {
           const district = districts.find(d => d.name === districtName);
           if (district) {
-            for (const ward of wards) {
-              wardsToInsert.push({
-                ...ward,
-                state: state._id,
-                district: district._id
-              });
+            for (const wardArray of Object.values(districtWards)) {
+              for (const ward of wardArray) {
+                wardsToInsert.push({
+                  ...ward,
+                  state: state._id,
+                  district: district._id
+                });
+              }
             }
           }
         }
