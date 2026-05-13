@@ -21,12 +21,16 @@ const chatSessionSchema = new mongoose.Schema({
   context: {
     location: {
       state: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'State'
+        type: String,
+        default: ''
       },
       district: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'District'
+        type: String,
+        default: ''
+      },
+      ward: {
+        type: String,
+        default: ''
       }
     },
     crop: String,

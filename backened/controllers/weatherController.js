@@ -16,8 +16,9 @@ const getWeatherForecast = async (req, res) => {
       });
     }
 
-    const weatherService = new WeatherService();
-    
+    // FIXED
+    const weatherService = WeatherService;
+
     // Check if we have cached data
     const cachedData = await WeatherData.findOne({
       'location.name': location,
@@ -39,14 +40,26 @@ const getWeatherForecast = async (req, res) => {
     ]);
 
     // Generate alerts and recommendations based on real data
-    const alerts = weatherService.generateWeatherAlerts(currentWeather, cropType, farmOperation);
-    const recommendations = weatherService.generateFarmingRecommendations(currentWeather, cropType, farmOperation);
+    const alerts = weatherService.generateWeatherAlerts(
+      currentWeather,
+      cropType,
+      farmOperation
+    );
+
+    const recommendations = weatherService.generateFarmingRecommendations(
+      currentWeather,
+      cropType,
+      farmOperation
+    );
 
     // Save to cache
     const weatherCache = new WeatherData({
       location: {
         name: location,
-        coordinates: currentWeather.coordinates || { latitude: 0, longitude: 0 }
+        coordinates: currentWeather.coordinates || {
+          latitude: 0,
+          longitude: 0
+        }
       },
       current: currentWeather.current,
       forecast: forecast.forecast,
@@ -71,10 +84,14 @@ const getWeatherForecast = async (req, res) => {
 
   } catch (error) {
     console.error('Weather forecast error:', error);
+
     res.status(500).json({
       success: false,
       message: 'Failed to fetch weather data',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      error:
+        process.env.NODE_ENV === 'development'
+          ? error.message
+          : undefined
     });
   }
 };
@@ -93,7 +110,9 @@ const getCurrentWeather = async (req, res) => {
       });
     }
 
-    const weatherService = new WeatherService();
+    // FIXED
+    const weatherService = WeatherService;
+
     const currentWeather = await weatherService.getCurrentWeather(location);
 
     res.status(200).json({
@@ -104,10 +123,14 @@ const getCurrentWeather = async (req, res) => {
 
   } catch (error) {
     console.error('Current weather error:', error);
+
     res.status(500).json({
       success: false,
       message: 'Failed to fetch current weather',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      error:
+        process.env.NODE_ENV === 'development'
+          ? error.message
+          : undefined
     });
   }
 };
@@ -126,9 +149,16 @@ const getWeatherAlerts = async (req, res) => {
       });
     }
 
-    const weatherService = new WeatherService();
+    // FIXED
+    const weatherService = WeatherService;
+
     const currentWeather = await weatherService.getCurrentWeather(location);
-    const alerts = weatherService.generateWeatherAlerts(currentWeather, cropType, farmOperation);
+
+    const alerts = weatherService.generateWeatherAlerts(
+      currentWeather,
+      cropType,
+      farmOperation
+    );
 
     res.status(200).json({
       success: true,
@@ -138,10 +168,14 @@ const getWeatherAlerts = async (req, res) => {
 
   } catch (error) {
     console.error('Weather alerts error:', error);
+
     res.status(500).json({
       success: false,
       message: 'Failed to fetch weather alerts',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+      error:
+        process.env.NODE_ENV === 'development'
+          ? error.message
+          : undefined
     });
   }
 };

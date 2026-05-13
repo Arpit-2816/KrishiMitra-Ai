@@ -4,6 +4,7 @@ import locationRoutes from './locations.js';
 import cropRoutes from './crop.js';
 import weatherRoutes from './weather.js';
 import chatbotRoutes from './chatbot.js';
+import pestDetectionRoutes from './pestDetectionRoute.js';
 
 const router = express.Router();
 
@@ -13,6 +14,7 @@ router.use('/locations', locationRoutes);
 router.use('/crop', cropRoutes);
 router.use('/weather', weatherRoutes);
 router.use('/chatbot', chatbotRoutes);
+router.use('/pest-detection', pestDetectionRoutes);
 
 // @desc    API health check
 // @route   GET /api/health

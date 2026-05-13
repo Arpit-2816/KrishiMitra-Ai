@@ -125,7 +125,7 @@ const Navbar = () => {
                 🌾
               </div>
               <span className="text-xl font-bold text-gray-900 group-hover:text-green-600 transition-colors">
-                KrishiMitra AI
+                KrishiMitra-AI
               </span>
             </Link>
           </div>
@@ -370,12 +370,20 @@ const Navbar = () => {
                 </div>
               </div>
             ) : (
-              <Link
-                to="/login"
-                className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white px-6 py-2 rounded-lg font-medium transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl"
-              >
-                {t.login}
-              </Link>
+              <div className="flex items-center space-x-3">
+                <Link
+                  to="/login"
+                  className="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white px-5 py-2 rounded-lg font-medium transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl"
+                >
+                  {t.login}
+                </Link>
+                <Link
+                  to="/signup"
+                  className="border border-green-600 text-green-700 px-5 py-2 rounded-lg font-medium transition-all duration-200 hover:bg-green-50"
+                >
+                  {t.signup}
+                </Link>
+              </div>
             )}
           </div>
 
@@ -520,6 +528,43 @@ const Navbar = () => {
               >
                 {t.subsidies}
               </Link>
+              {!user ? (
+                <>
+                  <Link
+                    to="/login"
+                    className="block px-4 py-3 rounded-lg text-base font-medium text-gray-700 hover:text-green-600 hover:bg-gray-50 transition-colors"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    {t.login}
+                  </Link>
+                  <Link
+                    to="/signup"
+                    className="block px-4 py-3 rounded-lg text-base font-medium text-green-700 hover:text-green-600 hover:bg-green-50 transition-colors"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    {t.signup}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/profile"
+                    className="block px-4 py-3 rounded-lg text-base font-medium text-gray-700 hover:text-green-600 hover:bg-gray-50 transition-colors"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    {t.profile}
+                  </Link>
+                  <button
+                    onClick={() => {
+                      handleLogout()
+                      setIsMenuOpen(false)
+                    }}
+                    className="w-full text-left block px-4 py-3 rounded-lg text-base font-medium text-gray-700 hover:text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    {t.logout}
+                  </button>
+                </>
+              )}
 
               {/* Mobile Auth */}
               {user ? (

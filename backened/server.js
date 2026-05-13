@@ -1,5 +1,4 @@
-import dotenv from 'dotenv';
-dotenv.config();
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import connectDB from './config/mongodb.js';
@@ -13,6 +12,10 @@ const port = process.env.PORT || 4000;
 // Connect to databases
 connectDB();
 connectcloudinary();
+
+console.log('[Server] OPENAI_API_KEY loaded:', !!process.env.OPENAI_API_KEY);
+console.log('[Server] GEMINI_API_KEY loaded:', !!process.env.GEMINI_API_KEY);
+console.log('[Server] FRONTEND_URL:', process.env.FRONTEND_URL);
 
 // Middlewares
 app.use(express.json({ limit: '8mb' }));

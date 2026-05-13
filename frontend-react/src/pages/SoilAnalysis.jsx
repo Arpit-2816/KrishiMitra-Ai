@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Chart, registerables } from 'chart.js'
 
+Chart.register(...registerables)
+
 const SoilAnalysis = () => {
   const [uploadedFile, setUploadedFile] = useState(null)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
@@ -15,8 +17,10 @@ const SoilAnalysis = () => {
   const [comparisonBlocks, setComparisonBlocks] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
   
-  const donutChartRef = useRef(null)
-  const barChartRef = useRef(null)
+  const donutCanvasRef = useRef(null)
+  const barCanvasRef = useRef(null)
+  const donutChartInstanceRef = useRef(null)
+  const barChartInstanceRef = useRef(null)
   const fileInputRef = useRef(null)
 
   const soilTypes = [
@@ -61,23 +65,22 @@ const SoilAnalysis = () => {
   }
 
   useEffect(() => {
-    // Initialize charts
     createCharts(chartData.donut, chartData.bar.labels, chartData.bar.values)
-  }, [])
+
+    return () => {
+      donutChartInstanceRef.current?.destroy()
+      barChartInstanceRef.current?.destroy()
+    }
+  }, [chartData])
 
   const createCharts = (donutData, barLabels, barValues) => {
-    // Destroy existing charts
-    if (donutChartRef.current) {
-      donutChartRef.current.destroy()
-    }
-    if (barChartRef.current) {
-      barChartRef.current.destroy()
-    }
+    // Destroy existing charts before recreating
+    donutChartInstanceRef.current?.destroy()
+    barChartInstanceRef.current?.destroy()
 
-    // Donut Chart
-    const donutCtx = donutChartRef.current?.getContext('2d')
+    const donutCtx = donutCanvasRef.current?.getContext('2d')
     if (donutCtx) {
-      donutChartRef.current = new Chart(donutCtx, {
+      donutChartInstanceRef.current = new Chart(donutCtx, {
         type: 'doughnut',
         data: {
           labels: ['Nitrogen (N)', 'Phosphorus (P)', 'Potassium (K)'],
@@ -97,10 +100,9 @@ const SoilAnalysis = () => {
       })
     }
 
-    // Bar Chart
-    const barCtx = barChartRef.current?.getContext('2d')
+    const barCtx = barCanvasRef.current?.getContext('2d')
     if (barCtx) {
-      barChartRef.current = new Chart(barCtx, {
+      barChartInstanceRef.current = new Chart(barCtx, {
         type: 'bar',
         data: {
           labels: barLabels,
@@ -369,13 +371,13 @@ const SoilAnalysis = () => {
               {/* Charts */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div className="bg-white rounded-lg p-4">
-                  <canvas ref={donutChartRef} style={{ maxHeight: '200px' }}></canvas>
+                  <canvas ref={donutCanvasRef} style={{ maxHeight: '200px' }}></canvas>
                   <div className="text-sm text-gray-600 mt-2 text-center">
                     Key Nutrients Overview (NPK distribution)
                   </div>
                 </div>
                 <div className="bg-white rounded-lg p-4">
-                  <canvas ref={barChartRef} style={{ maxHeight: '200px' }}></canvas>
+                  <canvas ref={barCanvasRef} style={{ maxHeight: '200px' }}></canvas>
                   <div className="text-sm text-gray-600 mt-2 text-center">
                     Micronutrient Levels
                   </div>

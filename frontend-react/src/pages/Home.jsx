@@ -181,7 +181,7 @@ const Home = () => {
 
             <h1 className="text-5xl md:text-7xl font-bold mb-6 leading-tight">
               <span className="bg-gradient-to-r from-white to-green-200 bg-clip-text text-transparent">
-                KrishiMitra AI
+                KrishiMitra-AI
               </span>
               <br />
               <span className="text-3xl md:text-5xl text-green-200">
@@ -223,7 +223,7 @@ const Home = () => {
               </div>
               <div className="flex items-center gap-2">
                 <FaStar className="text-green-400" />
-                <span>4.9★ Rating</span>
+                <span>4.9 Rating</span>
               </div>
             </div>
           </div>

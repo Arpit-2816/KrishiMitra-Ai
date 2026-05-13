@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import axios from 'axios'
 
 const PestDetection = () => {
   const [formData, setFormData] = useState({
@@ -6,119 +7,115 @@ const PestDetection = () => {
     affectedArea: '',
     symptoms: '',
     weather: 'hot-humid',
-    infestation: 'light'
+    infestation: 'light',
+    state: '',
+    district: '',
+    ward: ''
   })
   const [errors, setErrors] = useState({})
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [uploadedImage, setUploadedImage] = useState(null)
+  const [selectedFile, setSelectedFile] = useState(null)
   const [result, setResult] = useState(null)
   const [history, setHistory] = useState([])
+  const [states, setStates] = useState([])
+  const [districts, setDistricts] = useState([])
+  const [wards, setWards] = useState([])
+  const [errorMessage, setErrorMessage] = useState('')
   const fileInputRef = useRef(null)
 
-  const pestDB = {
-    rice: {
-      name: 'Brown Plant Hopper',
-      sci: 'Nilaparvata lugens',
-      sev: 'High',
-      risk: 'Very High',
-      loss: '30-40%',
-      treat: [
-        'Imidacloprid 17.8% SL @ 0.5ml/L',
-        'Thiamethoxam 25% WG @ 0.2g/L',
-        'Install light traps',
-        'Proper water management'
-      ],
-      quick: 'Spray immediately. Drain water 2-3 days. Remove infested plants.'
-    },
-    tomato: {
-      name: 'Fruit Borer',
-      sci: 'Helicoverpa armigera',
-      sev: 'Very High',
-      risk: 'High',
-      loss: '40-60%',
-      treat: [
-        'Emamectin Benzoate 5% @ 0.4g/L',
-        'Spinosad 45% SC @ 0.3ml/L',
-        'Pheromone traps @ 5/acre',
-        'Remove infested fruits'
-      ],
-      quick: 'Critical! Spray at dusk. Check fruits daily. Bury damaged fruits.'
-    },
-    cotton: {
-      name: 'Bollworm',
-      sci: 'Helicoverpa armigera',
-      sev: 'Very High',
-      risk: 'High',
-      loss: '50-70%',
-      treat: [
-        'Chlorantraniliprole 18.5% @ 0.3ml/L',
-        'Profenofos 50% EC @ 2ml/L',
-        'Pheromone traps',
-        'Release Chrysoperla'
-      ],
-      quick: 'Emergency! Spray at flower stage. Daily monitoring. Handpick larvae.'
-    },
-    wheat: {
-      name: 'Aphid',
-      sci: 'Rhopalosiphum padi',
-      sev: 'Medium',
-      risk: 'High',
-      loss: '20-30%',
-      treat: [
-        'Dimethoate 30% EC @ 2ml/L',
-        'Imidacloprid @ 0.5ml/L',
-        'Neem oil 3%',
-        'Conserve ladybird beetles'
-      ],
-      quick: 'Spray water jet. Apply neem pesticide. Monitor for ants.'
-    },
-    maize: {
-      name: 'Fall Armyworm',
-      sci: 'Spodoptera frugiperda',
-      sev: 'Very High',
-      risk: 'High',
-      loss: '35-50%',
-      treat: [
-        'Chlorantraniliprole @ 0.4ml/L',
-        'Emamectin Benzoate @ 0.4g/L',
-        'Spinosad @ 0.5ml/L',
-        'Remove egg masses'
-      ],
-      quick: 'Inspect whorl daily. Apply sand/ash. Use pheromone traps.'
-    }
-  }
-
   useEffect(() => {
-    // Load history from localStorage
+    fetchStates()
     const savedHistory = localStorage.getItem('pestHistory')
     if (savedHistory) {
       setHistory(JSON.parse(savedHistory))
     }
   }, [])
 
+  const fetchStates = async () => {
+    try {
+      const response = await axios.get('/api/locations/states')
+      if (response.data.success) {
+        setStates(response.data.data)
+      }
+    } catch (error) {
+      console.error('Error fetching states:', error)
+    }
+  }
+
+  const fetchDistricts = async (stateId) => {
+    if (!stateId) {
+      setDistricts([])
+      return
+    }
+    try {
+      const response = await axios.get(`/api/locations/districts/${stateId}`)
+      if (response.data.success) {
+        setDistricts(response.data.data)
+      } else {
+        setDistricts([])
+      }
+    } catch (error) {
+      console.error('Error fetching districts:', error)
+      setDistricts([])
+    }
+  }
+
+  const fetchWards = async (districtId) => {
+    if (!districtId) {
+      setWards([])
+      return
+    }
+    try {
+      const response = await axios.get(`/api/locations/wards/${districtId}`)
+      if (response.data.success) {
+        setWards(response.data.data)
+      } else {
+        setWards([])
+      }
+    } catch (error) {
+      console.error('Error fetching wards:', error)
+      setWards([])
+    }
+  }
+
   const handleInputChange = (e) => {
     const { name, value } = e.target
-    setFormData(prev => ({ ...prev, [name]: value }))
 
-    // Clear errors
+    setFormData((prev) => {
+      const nextState = { ...prev, [name]: value }
+      if (name === 'state') {
+        nextState.district = ''
+        nextState.ward = ''
+        fetchDistricts(value)
+      }
+      if (name === 'district') {
+        nextState.ward = ''
+        fetchWards(value)
+      }
+      return nextState
+    })
+
     if (errors[name]) {
-      setErrors(prev => ({ ...prev, [name]: '' }))
+      setErrors((prev) => ({ ...prev, [name]: '' }))
     }
   }
 
   const handleImageUpload = (e) => {
-    const file = e.target.files[0]
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        alert('File too large! Max 5MB')
-        return
-      }
-      const reader = new FileReader()
-      reader.onload = (e) => {
-        setUploadedImage(e.target.result)
-      }
-      reader.readAsDataURL(file)
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert('File too large! Max 5MB')
+      return
     }
+
+    setSelectedFile(file)
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      setUploadedImage(event.target?.result || null)
+    }
+    reader.readAsDataURL(file)
   }
 
   const handleDragOver = (e) => {
@@ -134,12 +131,102 @@ const PestDetection = () => {
   const handleDrop = (e) => {
     e.preventDefault()
     e.currentTarget.classList.remove('border-primary-500', 'bg-primary-50')
-    
-    const file = e.dataTransfer.files[0]
+
+    const file = e.dataTransfer.files?.[0]
     if (file && file.type.startsWith('image/')) {
-      fileInputRef.current.files = e.dataTransfer.files
-      handleImageUpload({ target: { files: e.dataTransfer.files } })
+      setSelectedFile(file)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
+      const reader = new FileReader()
+      reader.onload = (event) => {
+        setUploadedImage(event.target?.result || null)
+      }
+      reader.readAsDataURL(file)
     }
+  }
+
+  const normalizeSeverity = (value) => {
+    if (!value) return 'Medium'
+    const text = String(value).trim().toLowerCase()
+    if (text.includes('critical')) return 'Critical'
+    if (text.includes('very high') || text.includes('very_high')) return 'Very High'
+    if (text.includes('high')) return 'High'
+    if (text.includes('low')) return 'Low'
+    if (text.includes('medium')) return 'Medium'
+    return text.charAt(0).toUpperCase() + text.slice(1)
+  }
+
+  const normalizeAnalysis = (analysis) => {
+    if (!analysis || typeof analysis !== 'object') {
+      return {
+        name: 'Unknown Condition',
+        diseaseName: 'Unknown Condition',
+        diseaseType: 'Unknown',
+        sev: 'Medium',
+        severity: 'Medium',
+        confidence: 0,
+        risk: 'Medium',
+        loss: 'Unknown',
+        treat: ['Unable to determine diagnosis from provided data.'],
+        quick: analysis?.summary || 'Review the image and try again.',
+        summary: analysis?.summary || '',
+        symptoms: [],
+        recommendations: {
+          immediate: [],
+          shortTerm: [],
+          prevention: []
+        },
+        followUp: {}
+      }
+    }
+
+    const confidence = Number(String(analysis.confidence || analysis.confidencePercentage || analysis.confidencePercent || 0).replace(/[^0-9.]/g, '')) || 0
+    const severity = normalizeSeverity(analysis.severity || analysis.sev || analysis.hazard || analysis.risk || 'Medium')
+    const recommendations = {
+      immediate: Array.isArray(analysis.recommendations?.immediate)
+        ? analysis.recommendations.immediate
+        : Array.isArray(analysis.immediate)
+        ? analysis.immediate
+        : [],
+      shortTerm: Array.isArray(analysis.recommendations?.shortTerm)
+        ? analysis.recommendations.shortTerm
+        : Array.isArray(analysis.shortTerm)
+        ? analysis.shortTerm
+        : [],
+      prevention: Array.isArray(analysis.recommendations?.prevention)
+        ? analysis.recommendations.prevention
+        : Array.isArray(analysis.prevention)
+        ? analysis.prevention
+        : []
+    }
+
+    const symptoms = Array.isArray(analysis.symptoms)
+      ? analysis.symptoms
+      : typeof analysis.symptoms === 'string'
+      ? analysis.symptoms.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean)
+      : []
+
+    const resultData = {
+      diseaseName: analysis.diseaseName || analysis.name || analysis.diagnosis || 'Unknown Condition',
+      diseaseType: analysis.diseaseType || analysis.type || analysis.category || 'Unknown',
+      severity,
+      confidence: Math.min(100, Math.max(0, confidence)),
+      symptoms,
+      summary: analysis.summary || analysis.description || analysis.analysis || '',
+      recommendations,
+      followUp: analysis.followUp || analysis.follow_up || {},
+      risk: analysis.risk || analysis.overallRisk || 'Medium',
+      loss: analysis.loss || analysis.cropLoss || 'Unknown',
+      quick: analysis.quick || analysis.recommendationSummary || analysis.summary || 'Review the advice and apply recommended actions.',
+      name: analysis.diseaseName || analysis.name || analysis.diagnosis || 'Unknown Condition',
+      sci: analysis.diseaseType || analysis.type || 'Unknown',
+      sev: severity,
+      treat: recommendations.immediate.length ? recommendations.immediate : [analysis.treat || 'Follow expert recommended action'],
+      imageUrl: analysis.imageUrl || uploadedImage
+    }
+
+    return resultData
   }
 
   const validateForm = () => {
@@ -153,54 +240,71 @@ const PestDetection = () => {
       newErrors.affectedArea = 'Please select affected area'
     }
 
+    if (!uploadedImage) {
+      newErrors.image = 'Please upload a crop image for analysis.'
+    }
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
 
-  const detectPest = (data) => {
-    const pest = pestDB[data.cropType] || {
-      name: 'Common Pest',
-      sci: 'Multiple species',
-      sev: 'Medium',
-      risk: 'Medium',
-      loss: '15-25%',
-      treat: [
-        'Consult agricultural officer',
-        'Organic pesticide',
-        'Field sanitation',
-        'Regular monitoring'
-      ],
-      quick: 'Take photos. Remove affected parts. Maintain hygiene.'
-    }
-
-    let conf = 75 + Math.floor(Math.random() * 20)
-    if (data.symptoms) conf += 5
-    if (uploadedImage) conf += 5
-    conf = Math.min(98, conf)
-
-    return { ...pest, confidence: conf }
+  const saveToHistory = (record) => {
+    setHistory((prevHistory) => {
+      const newHistory = [record, ...prevHistory].slice(0, 10)
+      localStorage.setItem('pestHistory', JSON.stringify(newHistory))
+      return newHistory
+    })
   }
 
-  const handleAnalyze = () => {
+  const handleAnalyze = async () => {
     if (!validateForm()) {
       return
     }
 
+    setErrorMessage('')
     setIsAnalyzing(true)
 
-    // Simulate API call
-    setTimeout(() => {
-      const pestData = detectPest(formData)
-      setResult(pestData)
-      saveToHistory({ ...formData, ...pestData, timestamp: Date.now() })
-      setIsAnalyzing(false)
-    }, 2000)
-  }
+    try {
+      const payload = new FormData()
+      const file = selectedFile || fileInputRef.current?.files?.[0]
+      if (file) {
+        payload.append('image', file)
+      }
 
-  const saveToHistory = (record) => {
-    const newHistory = [record, ...history].slice(0, 10)
-    setHistory(newHistory)
-    localStorage.setItem('pestHistory', JSON.stringify(newHistory))
+      payload.append('cropType', formData.cropType)
+      payload.append('affectedArea', formData.affectedArea)
+      payload.append('symptoms', formData.symptoms)
+      payload.append('weather', formData.weather)
+      payload.append('infestation', formData.infestation)
+      payload.append('state', formData.state)
+      payload.append('district', formData.district)
+      payload.append('ward', formData.ward)
+
+      const response = await axios.post('/api/pest-detection/detect', payload)
+      if (!response.data?.success) {
+        throw new Error(response.data?.message || 'AI analysis failed')
+      }
+
+      const analysis = normalizeAnalysis(response.data.data?.analysis || response.data.data)
+      setResult(analysis)
+      saveToHistory({
+        ...formData,
+        diseaseName: analysis.diseaseName,
+        diseaseType: analysis.diseaseType,
+        severity: analysis.severity,
+        confidence: analysis.confidence,
+        summary: analysis.summary,
+        recommendations: analysis.recommendations,
+        quick: analysis.quick,
+        timestamp: Date.now(),
+        imagePreview: uploadedImage
+      })
+    } catch (error) {
+      console.error('Pest detection request failed:', error)
+      setErrorMessage(error.response?.data?.message || error.message || 'Unable to analyze the image right now.')
+    } finally {
+      setIsAnalyzing(false)
+    }
   }
 
   const handleReset = () => {
@@ -209,15 +313,23 @@ const PestDetection = () => {
       affectedArea: '',
       symptoms: '',
       weather: 'hot-humid',
-      infestation: 'light'
+      infestation: 'light',
+      state: '',
+      district: '',
+      ward: ''
     })
     setUploadedImage(null)
+    setSelectedFile(null)
     setResult(null)
     setErrors({})
+    setErrorMessage('')
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
   }
 
   const getSeverityColor = (severity) => {
-    if (severity === 'Very High' || severity === 'High') {
+    if (severity === 'Very High' || severity === 'High' || severity === 'Critical') {
       return 'bg-red-100 text-red-700 border-red-200'
     }
     if (severity === 'Medium') {
@@ -227,7 +339,7 @@ const PestDetection = () => {
   }
 
   const getSeverityIcon = (severity) => {
-    if (severity === 'High' || severity === 'Very High') {
+    if (severity === 'Critical' || severity === 'High' || severity === 'Very High') {
       return '🚨'
     }
     if (severity === 'Medium') {
@@ -238,9 +350,10 @@ const PestDetection = () => {
 
   const handleDownload = () => {
     const data = {
-      pest: result.name,
-      confidence: result.confidence + '%',
-      treatments: result.treat,
+      disease: result.diseaseName || result.name,
+      confidence: `${result.confidence ?? 0}%`,
+      severity: result.severity || result.sev,
+      recommendations: result.recommendations || {},
       timestamp: new Date().toISOString()
     }
 
@@ -299,6 +412,14 @@ const PestDetection = () => {
                     Supports JPG, PNG (Max 5MB)
                   </div>
                 </div>
+                {errors.image && (
+                  <p className="mt-2 text-sm text-red-600">{errors.image}</p>
+                )}
+                {errorMessage && (
+                  <div className="mt-4 rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-700">
+                    {errorMessage}
+                  </div>
+                )}
                 {uploadedImage && (
                   <img
                     src={uploadedImage}

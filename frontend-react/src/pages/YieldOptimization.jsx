@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Chart, registerables } from 'chart.js'
 
+Chart.register(...registerables)
+
 const YieldOptimization = () => {
   const [uploadedFile, setUploadedFile] = useState(null)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
@@ -23,9 +25,12 @@ const YieldOptimization = () => {
   })
   const [comparisonBlocks, setComparisonBlocks] = useState([])
   
-  const lineChartRef = useRef(null)
-  const uptakeChartRef = useRef(null)
-  const waterChartRef = useRef(null)
+  const lineCanvasRef = useRef(null)
+  const uptakeCanvasRef = useRef(null)
+  const waterCanvasRef = useRef(null)
+  const lineChartInstanceRef = useRef(null)
+  const uptakeChartInstanceRef = useRef(null)
+  const waterChartInstanceRef = useRef(null)
   const fileInputRef = useRef(null)
 
   const scenarios = [
@@ -53,13 +58,23 @@ const YieldOptimization = () => {
 
   useEffect(() => {
     createMainCharts()
-  }, [])
+
+    return () => {
+      lineChartInstanceRef.current?.destroy()
+      uptakeChartInstanceRef.current?.destroy()
+      waterChartInstanceRef.current?.destroy()
+    }
+  }, [chartData])
 
   const createMainCharts = () => {
-    // Line Chart
-    const lineCtx = lineChartRef.current?.getContext('2d')
+    // destroy existing instances before re-creating
+    lineChartInstanceRef.current?.destroy()
+    uptakeChartInstanceRef.current?.destroy()
+    waterChartInstanceRef.current?.destroy()
+
+    const lineCtx = lineCanvasRef.current?.getContext('2d')
     if (lineCtx) {
-      new Chart(lineCtx, {
+      lineChartInstanceRef.current = new Chart(lineCtx, {
         type: 'line',
         data: {
           labels: chartData.line.labels,
@@ -85,10 +100,9 @@ const YieldOptimization = () => {
       })
     }
 
-    // Uptake Bar Chart
-    const uptakeCtx = uptakeChartRef.current?.getContext('2d')
+    const uptakeCtx = uptakeCanvasRef.current?.getContext('2d')
     if (uptakeCtx) {
-      new Chart(uptakeCtx, {
+      uptakeChartInstanceRef.current = new Chart(uptakeCtx, {
         type: 'bar',
         data: {
           labels: chartData.uptake.labels,
@@ -110,10 +124,9 @@ const YieldOptimization = () => {
       })
     }
 
-    // Water Bar Chart
-    const waterCtx = waterChartRef.current?.getContext('2d')
+    const waterCtx = waterCanvasRef.current?.getContext('2d')
     if (waterCtx) {
-      new Chart(waterCtx, {
+      waterChartInstanceRef.current = new Chart(waterCtx, {
         type: 'bar',
         data: {
           labels: chartData.water.labels,
@@ -384,7 +397,7 @@ const YieldOptimization = () => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                 <div className="bg-white rounded-lg p-4">
                   <div className="h-64 relative">
-                    <canvas ref={lineChartRef}></canvas>
+                    <canvas ref={lineCanvasRef}></canvas>
                   </div>
                   <div className="text-sm text-gray-600 mt-2 text-center">
                     Projected Yield (kg/acre)
@@ -393,7 +406,7 @@ const YieldOptimization = () => {
 
                 <div className="bg-white rounded-lg p-4">
                   <div className="h-64 relative">
-                    <canvas ref={uptakeChartRef}></canvas>
+                    <canvas ref={uptakeCanvasRef}></canvas>
                   </div>
                   <div className="text-sm text-gray-600 mt-2 text-center">
                     Nutrient Uptake Efficiency (%)
@@ -402,7 +415,7 @@ const YieldOptimization = () => {
 
                 <div className="bg-white rounded-lg p-4">
                   <div className="h-64 relative">
-                    <canvas ref={waterChartRef}></canvas>
+                    <canvas ref={waterCanvasRef}></canvas>
                   </div>
                   <div className="text-sm text-gray-600 mt-2 text-center">
                     Water Usage Effectiveness (%)

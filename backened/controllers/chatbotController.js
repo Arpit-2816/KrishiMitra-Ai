@@ -46,8 +46,9 @@ const sendMessage = async (req, res) => {
         language,
         context: {
           location: {
-            state: req.user.profile?.state,
-            district: req.user.profile?.district
+            state: req.user.profile?.state || '',
+            district: req.user.profile?.district || '',
+            ward: req.user.profile?.ward || ''
           }
         }
       });
@@ -70,18 +71,22 @@ const sendMessage = async (req, res) => {
       user: req.user
     });
 
+    const botText = (botResponse?.text && botResponse.text.toString().trim())
+      ? botResponse.text.toString().trim()
+      : 'I apologize, I am unable to answer right now. Please try again later.';
+
     // Save bot message
     const botMessage = new ChatMessage({
       session: session._id,
-      message: botResponse.text,
+      message: botText,
       sender: 'bot',
       messageType: 'text',
       metadata: {
-        intent: botResponse.intent,
-        entities: botResponse.entities,
-        confidence: botResponse.confidence,
-        processingTime: botResponse.processingTime,
-        apiUsed: botResponse.apiUsed
+        intent: botResponse?.intent || 'fallback',
+        entities: botResponse?.entities || {},
+        confidence: typeof botResponse?.confidence === 'number' ? botResponse.confidence : 0,
+        processingTime: typeof botResponse?.processingTime === 'number' ? botResponse.processingTime : 0,
+        apiUsed: botResponse?.apiUsed || 'none'
       }
     });
     await botMessage.save();
@@ -96,7 +101,7 @@ const sendMessage = async (req, res) => {
         sessionId: session.sessionId,
         message: {
           id: botMessage._id,
-          text: botResponse.text,
+          text: botText,
           sender: 'bot',
           timestamp: botMessage.timestamp,
           metadata: botMessage.metadata
@@ -188,15 +193,25 @@ const getChatSessions = async (req, res) => {
     const sessions = await ChatSession.find({ user: req.user.id })
       .sort({ lastActivity: -1 })
       .skip(skip)
-      .limit(parseInt(limit))
-      .populate('lastMessage', 'message timestamp');
+      .limit(parseInt(limit));
+
+    const sessionsWithLastMessage = await Promise.all(sessions.map(async (session) => {
+      const lastMessage = await ChatMessage.findOne({ session: session._id })
+        .sort({ timestamp: -1 })
+        .select('message sender timestamp');
+
+      return {
+        ...session.toObject(),
+        lastMessage
+      };
+    }));
 
     const total = await ChatSession.countDocuments({ user: req.user.id });
 
     res.status(200).json({
       success: true,
       data: {
-        sessions,
+        sessions: sessionsWithLastMessage,
         pagination: {
           page: parseInt(page),
           limit: parseInt(limit),

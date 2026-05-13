@@ -25,177 +25,155 @@ const CropPrediction = () => {
   const [loadingStates, setLoadingStates] = useState(false)
   const [loadingDistricts, setLoadingDistricts] = useState(false)
   const [loadingWards, setLoadingWards] = useState(false)
+  const [locationHint, setLocationHint] = useState(null)
+  const [locationError, setLocationError] = useState('')
 
-  // Fetch states on component mount
-  useEffect(() => {
-    const fetchStates = async () => {
-      setLoadingStates(true)
-      try {
-        const response = await fetch('http://localhost:4000/api/locations/states')
-        const data = await response.json()
-        if (data.success) {
-          setStates(data.data.states)
-        }
-      } catch (error) {
-        console.error('Error fetching states:', error)
-      } finally {
-        setLoadingStates(false)
+  const fetchStates = async () => {
+    setLoadingStates(true)
+    try {
+      const response = await fetch('/api/locations/states')
+      const data = await response.json()
+      if (data.success) {
+        setStates(data.data.states)
       }
+    } catch (error) {
+      console.error('Error fetching states:', error)
+    } finally {
+      setLoadingStates(false)
     }
-    fetchStates()
-  }, [])
+  }
 
-  // Fetch districts when state changes
-  useEffect(() => {
-    if (formData.state) {
-      const fetchDistricts = async () => {
-        setLoadingDistricts(true)
+  const fetchDistricts = async (stateId) => {
+    if (!stateId) return
+    setLoadingDistricts(true)
+    try {
+      const response = await fetch(`/api/locations/districts/${stateId}`)
+      const data = await response.json()
+      if (data.success) {
+        setDistricts(data.data.districts)
+      }
+    } catch (error) {
+      console.error('Error fetching districts:', error)
+    } finally {
+      setLoadingDistricts(false)
+    }
+  }
+
+  const fetchWards = async (districtId) => {
+    if (!districtId) return
+    setLoadingWards(true)
+    try {
+      const response = await fetch(`/api/locations/wards/${districtId}`)
+      const data = await response.json()
+      if (data.success) {
+        setWards(data.data.wards)
+      }
+    } catch (error) {
+      console.error('Error fetching wards:', error)
+    } finally {
+      setLoadingWards(false)
+    }
+  }
+
+  const detectLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationError('Geolocation is not supported by your browser.')
+      return
+    }
+
+    setLocationError('Detecting your location...')
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
         try {
-          const response = await fetch(`http://localhost:4000/api/locations/districts/${formData.state}`)
+          const response = await fetch(
+            `/api/locations/coordinates?latitude=${position.coords.latitude}&longitude=${position.coords.longitude}`
+          )
           const data = await response.json()
+
           if (data.success) {
-            setDistricts(data.data.districts)
+            setLocationHint({
+              stateId: data.data.state._id,
+              districtId: data.data.district._id,
+              locationLabel: `${data.data.district.name}, ${data.data.state.name}`,
+              coords: `${position.coords.latitude.toFixed(3)}, ${position.coords.longitude.toFixed(3)}`
+            })
+            setLocationError('Location detected successfully.')
+          } else {
+            setLocationError(data.message || 'Unable to determine your location.')
           }
         } catch (error) {
-          console.error('Error fetching districts:', error)
-        } finally {
-          setLoadingDistricts(false)
+          console.error('Error detecting location:', error)
+          setLocationError('Unable to determine your location. Please try again.')
         }
+      },
+      (error) => {
+        console.error('Geolocation error:', error)
+        setLocationError('Permission denied or location unavailable.')
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 12000,
+        maximumAge: 60000
       }
-      fetchDistricts()
-      // Reset district and ward when state changes
-      setFormData(prev => ({ ...prev, district: '', block: '', village: '' }))
+    )
+  }
+
+  useEffect(() => {
+    fetchStates()
+    detectLocation()
+  }, [])
+
+  useEffect(() => {
+    if (formData.state) {
+      fetchDistricts(formData.state)
+      setFormData((prev) => ({ ...prev, district: '', block: '', village: '' }))
       setDistricts([])
       setWards([])
     }
   }, [formData.state])
 
-  // Fetch wards when district changes
   useEffect(() => {
     if (formData.district) {
-      const fetchWards = async () => {
-        setLoadingWards(true)
-        try {
-          const response = await fetch(`http://localhost:4000/api/locations/wards/${formData.district}`)
-          const data = await response.json()
-          if (data.success) {
-            setWards(data.data.wards)
-          }
-        } catch (error) {
-          console.error('Error fetching wards:', error)
-        } finally {
-          setLoadingWards(false)
-        }
-      }
-      fetchWards()
-      // Reset block and village when district changes
-      setFormData(prev => ({ ...prev, block: '', village: '' }))
+      fetchWards(formData.district)
+      setFormData((prev) => ({ ...prev, block: '', village: '' }))
       setWards([])
     }
   }, [formData.district])
 
-  const locationData = {
-    "Bihar": {
-      "Sitamarhi": {
-        "Bajpatti": ["Bajpatti", "Laukahi", "Parsauni"],
-        "Pupri": ["Pupri", "Dumra", "Bathnaha"],
-        "Riga": ["Riga", "Sonbarsa", "Nanpur"]
-      },
-      "Patna": {
-        "Patna Sadar": ["Patna City", "Kankarbagh", "Rajendra Nagar"],
-        "Danapur": ["Danapur", "Khagaul", "Bihta"],
-        "Sampatchak": ["Sampatchak", "Phulwari", "Maner"]
-      }
-    },
-    "Odisha": {
-      "Mayurbhanj": {
-        "Baripada": ["Baripada Town", "Kusumbandh", "Jamada"],
-        "Rairangpur": ["Rairangpur", "Tiring", "Bisoi"],
-        "Karanjia": ["Karanjia", "Thakurmunda", "Bangriposi"]
-      },
-      "Balasore": {
-        "Balasore Sadar": ["Balasore", "Soro", "Simulia"],
-        "Jaleswar": ["Jaleswar", "Bhograi", "Basta"],
-        "Remuna": ["Remuna", "Nilagiri", "Oupada"]
-      }
-    },
-    "Punjab": {
-      "Ludhiana": {
-        "Ludhiana East": ["Model Town", "Civil Lines", "Sarabha Nagar"],
-        "Ludhiana West": ["Haibowal", "Tibba", "Dhandari"],
-        "Jagraon": ["Jagraon", "Sidhwan", "Raikot"]
-      },
-      "Amritsar": {
-        "Amritsar-I": ["Ram Bagh", "Chheharta", "Majitha"],
-        "Amritsar-II": ["Ajnala", "Rayya", "Attari"],
-        "Tarn Taran": ["Tarn Taran", "Patti", "Khadur Sahib"]
-      }
-    }
-  }
-
-  const farmerDB = {
-    "12345678901": {
-      name: "Rajesh Kumar Singh",
-      state: "Bihar",
-      district: "Sitamarhi",
-      block: "Bajpatti",
-      village: "Parsauni",
-      farmArea: 3.5,
-      areaUnit: "acres",
-      soilType: "loamy",
-      soilPH: 6.8,
-      irrigation: "high",
-      prevCrop: "Wheat",
-      prevYield: 48
-    },
-    "98765432109": {
-      name: "Sunita Devi",
-      state: "Odisha",
-      district: "Mayurbhanj",
-      block: "Baripada",
-      village: "Kusumbandh",
-      farmArea: 2.2,
-      areaUnit: "hectares",
-      soilType: "red",
-      soilPH: 6.2,
-      irrigation: "medium",
-      prevCrop: "Paddy",
-      prevYield: 38
-    }
-  }
-
   useEffect(() => {
-    // Initialize voice recognition
-    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-      recognitionRef.current = new SpeechRecognition()
-      recognitionRef.current.continuous = false
-      recognitionRef.current.interimResults = false
-      recognitionRef.current.lang = 'en-US'
-
-      recognitionRef.current.onstart = () => {
-        setIsListening(true)
-      }
-
-      recognitionRef.current.onend = () => {
-        setIsListening(false)
-      }
-
-      recognitionRef.current.onresult = (event) => {
-        const transcript = event.results[0][0].transcript.trim()
-        const digits = transcript.replace(/\D/g, '')
-        if (digits.length >= 11) {
-          setFormData(prev => ({ ...prev, farmerId: digits.substring(0, 11) }))
-          autoFillFarmerData(digits.substring(0, 11))
-        }
-      }
-
-      recognitionRef.current.onerror = (event) => {
-        console.error('Speech recognition error:', event.error)
-        setIsListening(false)
-      }
+    if (!formData.state && locationHint?.stateId && states.length > 0) {
+      setFormData((prev) => ({
+        ...prev,
+        state: locationHint.stateId,
+        district: locationHint.districtId || ''
+      }))
     }
-  }, [])
+  }, [locationHint, states, formData.state])
+
+  const getBlockOptions = () => {
+    if (!wards || wards.length === 0) return []
+    const options = wards.filter((ward) => ['block', 'taluka', 'ward', 'municipality'].includes(ward.type))
+    return options.length ? options : wards
+  }
+
+  const getVillageOptions = () => {
+    if (!wards || wards.length === 0) return []
+    const villages = wards.filter((ward) => ward.type === 'village')
+    return villages.length ? villages : wards
+  }
+
+  const getStateName = () => {
+    return states.find((state) => state._id === formData.state)?.name || ''
+  }
+
+  const getDistrictName = () => {
+    return districts.find((district) => district._id === formData.district)?.name || ''
+  }
+
+  const getWardName = (wardId) => {
+    return wards.find((ward) => ward._id === wardId)?.name || ''
+  }
 
   const startVoiceRecognition = () => {
     if (recognitionRef.current) {
@@ -204,14 +182,40 @@ const CropPrediction = () => {
   }
 
   const autoFillFarmerData = (farmerId) => {
-    const farmer = farmerDB[farmerId]
+    const farmer = {
+      '12345678901': {
+        name: 'Rajesh Kumar Singh',
+        state: 'Bihar',
+        district: 'Sitamarhi',
+        block: 'Bajpatti',
+        village: 'Parsauni',
+        farmArea: 3.5,
+        areaUnit: 'acres',
+        soilType: 'loamy',
+        soilPH: 6.8,
+        irrigation: 'high',
+        prevCrop: 'Wheat',
+        prevYield: 48
+      },
+      '98765432109': {
+        name: 'Sunita Devi',
+        state: 'Odisha',
+        district: 'Mayurbhanj',
+        block: 'Baripada',
+        village: 'Kusumbandh',
+        farmArea: 2.2,
+        areaUnit: 'hectares',
+        soilType: 'red',
+        soilPH: 6.2,
+        irrigation: 'medium',
+        prevCrop: 'Paddy',
+        prevYield: 38
+      }
+    }[farmerId]
+
     if (farmer) {
-      setFormData(prev => ({
+      setFormData((prev) => ({
         ...prev,
-        state: farmer.state,
-        district: farmer.district,
-        block: farmer.block,
-        village: farmer.village,
         farmArea: farmer.farmArea.toString(),
         pastCrop: farmer.prevCrop,
         pastYield: farmer.prevYield.toString()
@@ -265,10 +269,10 @@ const CropPrediction = () => {
     setTimeout(() => {
       const prediction = {
         id: Date.now(),
-        state: formData.state,
-        district: formData.district,
-        block: formData.block,
-        village: formData.village,
+        state: getStateName(),
+        district: getDistrictName(),
+        block: getWardName(formData.block),
+        village: getWardName(formData.village),
         farmArea: formData.farmArea,
         pastCrop: formData.pastCrop,
         pastYield: formData.pastYield,
@@ -376,13 +380,16 @@ const CropPrediction = () => {
                       name="state"
                       value={formData.state}
                       onChange={handleInputChange}
+                      disabled={loadingStates}
                       className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all ${
                         errors.state ? 'border-red-500 focus:ring-red-500' : 'border-gray-300'
-                      }`}
+                      } ${loadingStates ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                     >
                       <option value="">Select State</option>
-                      {Object.keys(locationData).map(state => (
-                        <option key={state} value={state}>{state}</option>
+                      {states.map((state) => (
+                        <option key={state._id} value={state._id}>
+                          {state.name}
+                        </option>
                       ))}
                     </select>
                     {errors.state && (
@@ -398,14 +405,21 @@ const CropPrediction = () => {
                       name="district"
                       value={formData.district}
                       onChange={handleInputChange}
-                      disabled={!formData.state}
+                      disabled={!formData.state || loadingDistricts}
                       className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all ${
                         errors.district ? 'border-red-500 focus:ring-red-500' : 'border-gray-300'
-                      } ${!formData.state ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                      } ${!formData.state || loadingDistricts ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                     >
                       <option value="">Select District</option>
-                      {getDistricts().map(district => (
-                        <option key={district} value={district}>{district}</option>
+                      {districts.length === 0 && formData.state && !loadingDistricts && (
+                        <option value="" disabled>
+                          No districts available for this state
+                        </option>
+                      )}
+                      {districts.map((district) => (
+                        <option key={district._id} value={district._id}>
+                          {district.name}
+                        </option>
                       ))}
                     </select>
                     {errors.district && (
@@ -414,23 +428,51 @@ const CropPrediction = () => {
                   </div>
                 </div>
 
+                <div className="mb-4 rounded-xl border border-dashed border-green-200 p-4 bg-green-50">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-green-700">Auto-detect location</h3>
+                      <p className="text-sm text-gray-600">
+                        Use your device GPS to prefill state and district.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={detectLocation}
+                      className="inline-flex items-center justify-center rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-green-700"
+                    >
+                      Detect Location
+                    </button>
+                  </div>
+                  {locationError && (
+                    <p className="mt-3 text-sm text-gray-700">{locationError}</p>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Block *
+                      Block / Ward *
                     </label>
                     <select
                       name="block"
                       value={formData.block}
                       onChange={handleInputChange}
-                      disabled={!formData.district}
+                      disabled={!formData.district || loadingWards}
                       className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all ${
                         errors.block ? 'border-red-500 focus:ring-red-500' : 'border-gray-300'
-                      } ${!formData.district ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                      } ${!formData.district || loadingWards ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                     >
-                      <option value="">Select Block</option>
-                      {getBlocks().map(block => (
-                        <option key={block} value={block}>{block}</option>
+                      <option value="">Select Block / Ward</option>
+                      {getBlockOptions().length === 0 && formData.district && !loadingWards && (
+                        <option value="" disabled>
+                          No block/ward options available
+                        </option>
+                      )}
+                      {getBlockOptions().map((ward) => (
+                        <option key={ward._id} value={ward._id}>
+                          {ward.name}
+                        </option>
                       ))}
                     </select>
                     {errors.block && (
@@ -446,14 +488,21 @@ const CropPrediction = () => {
                       name="village"
                       value={formData.village}
                       onChange={handleInputChange}
-                      disabled={!formData.block}
+                      disabled={!formData.block || loadingWards}
                       className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all ${
                         errors.village ? 'border-red-500 focus:ring-red-500' : 'border-gray-300'
-                      } ${!formData.block ? 'bg-gray-100 cursor-not-allowed' : ''}`}
+                      } ${!formData.block || loadingWards ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                     >
                       <option value="">Select Village</option>
-                      {getVillages().map(village => (
-                        <option key={village} value={village}>{village}</option>
+                      {getVillageOptions().length === 0 && formData.block && !loadingWards && (
+                        <option value="" disabled>
+                          No village options available
+                        </option>
+                      )}
+                      {getVillageOptions().map((ward) => (
+                        <option key={ward._id} value={ward._id}>
+                          {ward.name}
+                        </option>
                       ))}
                     </select>
                     {errors.village && (

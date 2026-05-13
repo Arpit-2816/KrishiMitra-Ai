@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react'
+import axios from 'axios'
 import { useAuth } from '../contexts/AuthContext'
 
 const Profile = () => {
-  const { user } = useAuth()
+  const { user, updateUser } = useAuth()
   const [profileData, setProfileData] = useState({
     name: '',
     phone: '',
@@ -10,26 +11,35 @@ const Profile = () => {
     size: '',
     crops: '',
     bio: '',
+    state: '',
+    district: '',
+    ward: '',
     past: []
   })
   const [isEditing, setIsEditing] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [photo, setPhoto] = useState(null)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    // Load profile data (mock for now)
+    if (!user) return
+
     setProfileData({
-      name: user?.name || 'Rajesh Kumar Singh',
-      phone: user?.phone_no || '9876543210',
-      location: 'Baripada, Odisha',
-      size: '3.5 hectares',
-      crops: 'Rice, Wheat, Vegetables',
-      bio: 'Experienced farmer with 15+ years in agriculture. Specialized in organic farming and sustainable practices.',
-      past: [
-        { year: '2023', crop: 'Rice', yield: '45 q/ha' },
-        { year: '2022', crop: 'Wheat', yield: '38 q/ha' },
-        { year: '2021', crop: 'Rice', yield: '42 q/ha' }
-      ]
+      name: user.name || '',
+      phone: user.phone_no || '',
+      location: `${user.profile?.district || ''}${user.profile?.district && user.profile?.state ? ', ' : ''}${user.profile?.state || ''}`.trim(),
+      size: user.profile?.farmSize || '',
+      crops: user.profile?.crops || '',
+      bio: user.profile?.bio || '',
+      state: user.profile?.state || '',
+      district: user.profile?.district || '',
+      ward: user.profile?.ward || '',
+      past: user.farmHistory?.map(item => ({
+        year: item.year?.toString() || '',
+        crop: item.crop || '',
+        yield: item.yield || ''
+      })) || []
     })
   }, [user])
 
@@ -51,13 +61,43 @@ const Profile = () => {
 
   const handleSave = async () => {
     setIsLoading(true)
-    
-    // Simulate API call
-    setTimeout(() => {
+    setError('')
+    setMessage('')
+
+    try {
+      const payload = {
+        name: profileData.name,
+        profile: {
+          location: profileData.location,
+          farmSize: profileData.size,
+          crops: profileData.crops,
+          bio: profileData.bio,
+          state: profileData.state,
+          district: profileData.district,
+          ward: profileData.ward
+        },
+        farmHistory: profileData.past.map((item) => ({
+          year: Number(item.year) || new Date().getFullYear(),
+          crop: item.crop,
+          yield: item.yield
+        }))
+      }
+
+      const response = await axios.put('/api/auth/profile', payload)
+
+      if (response.data?.success) {
+        setMessage('Profile updated successfully!')
+        setIsEditing(false)
+        updateUser(response.data.data.user)
+      } else {
+        setError(response.data?.message || 'Unable to update profile.')
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to update profile. Please try again.')
+      console.error('Profile save error:', err)
+    } finally {
       setIsLoading(false)
-      setIsEditing(false)
-      alert('Profile updated successfully!')
-    }, 1500)
+    }
   }
 
   const handleCancel = () => {

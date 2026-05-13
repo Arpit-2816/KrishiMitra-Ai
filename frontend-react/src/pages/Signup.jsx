@@ -242,7 +242,7 @@ const Signup = () => {
     const fetchStates = async () => {
       setLoadingStates(true)
       try {
-        const response = await fetch('http://localhost:4000/api/locations/states')
+        const response = await fetch('/api/locations/states')
         const data = await response.json()
         if (data.success) {
           setStates(data.data.states)
@@ -262,7 +262,7 @@ const Signup = () => {
       const fetchDistricts = async () => {
         setLoadingDistricts(true)
         try {
-          const response = await fetch(`http://localhost:4000/api/locations/districts/${formData.state}`)
+          const response = await fetch(`/api/locations/districts/${formData.state}`)
           const data = await response.json()
           if (data.success) {
             setDistricts(data.data.districts)
@@ -287,7 +287,7 @@ const Signup = () => {
       const fetchWards = async () => {
         setLoadingWards(true)
         try {
-          const response = await fetch(`http://localhost:4000/api/locations/wards/${formData.district}`)
+          const response = await fetch(`/api/locations/wards/${formData.district}`)
           const data = await response.json()
           if (data.success) {
             setWards(data.data.wards)
@@ -750,7 +750,7 @@ const Signup = () => {
                   {loadingStates ? 'Loading states...' : t.statePlaceholder}
                 </option>
                 {states.map((state) => (
-                  <option key={state._id} value={state.name}>
+                  <option key={state._id} value={state._id}>
                     {state.name}
                   </option>
                 ))}
@@ -796,8 +796,13 @@ const Signup = () => {
                     ? 'Select a state first'
                     : t.districtPlaceholder}
                 </option>
+                {districts.length === 0 && formData.state && !loadingDistricts && (
+                  <option value="" disabled>
+                    No districts available for this state
+                  </option>
+                )}
                 {districts.map((district) => (
-                  <option key={district._id} value={district.name}>
+                  <option key={district._id} value={district._id}>
                     {district.name}
                   </option>
                 ))}
@@ -843,8 +848,13 @@ const Signup = () => {
                     ? 'Select a district first'
                     : t.wardPlaceholder}
                 </option>
+                {wards.length === 0 && formData.district && !loadingWards && (
+                  <option value="" disabled>
+                    No wards available for this district
+                  </option>
+                )}
                 {wards.map((ward) => (
-                  <option key={ward._id} value={ward.name}>
+                  <option key={ward._id} value={ward._id}>
                     {ward.name} ({ward.type})
                   </option>
                 ))}

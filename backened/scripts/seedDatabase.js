@@ -48,6 +48,48 @@ const seedDatabase = async () => {
     const districts = await District.insertMany(districtsToInsert);
     console.log(`✅ Successfully seeded ${districts.length} districts`);
 
+    const districtsByState = new Map();
+    districts.forEach((district) => {
+      const stateId = district.state.toString();
+      if (!districtsByState.has(stateId)) districtsByState.set(stateId, []);
+      districtsByState.get(stateId).push(district);
+    });
+
+    const fallbackDistricts = [];
+    for (const state of states) {
+      if (!districtsByState.has(state._id.toString())) {
+        const prefix = (state.code || state.name)
+          .replace(/[^A-Z]/gi, '')
+          .slice(0, 2)
+          .toUpperCase() || 'ST';
+
+        fallbackDistricts.push({
+          name: `${state.name} District`,
+          code: `${prefix}01`,
+          state: state._id,
+          population: 0,
+          area: 0,
+          headquarters: state.capital || state.name,
+          coordinates: { latitude: 0, longitude: 0 },
+          isActive: true
+        });
+      }
+    }
+
+    let fallbackDistrictsInserted = [];
+    if (fallbackDistricts.length) {
+      fallbackDistrictsInserted = await District.insertMany(fallbackDistricts);
+      districts.push(...fallbackDistrictsInserted);
+      console.log(`✅ Added fallback districts for ${fallbackDistrictsInserted.length} states`);
+    }
+
+    await Promise.all(states.map((state) => {
+      const stateDistrictIds = districts
+        .filter((district) => district.state.toString() === state._id.toString())
+        .map((district) => district._id);
+      return State.updateOne({ _id: state._id }, { $set: { districts: stateDistrictIds } });
+    }));
+
     // Seed Wards
     console.log('🏘️  Seeding wards...');
     const wardsToInsert = [];
@@ -62,7 +104,6 @@ const seedDatabase = async () => {
               for (const ward of wardArray) {
                 wardsToInsert.push({
                   ...ward,
-                  state: state._id,
                   district: district._id
                 });
               }
@@ -72,8 +113,46 @@ const seedDatabase = async () => {
       }
     }
     
-    const wards = await Ward.insertMany(wardsToInsert);
+    const wards = wardsToInsert.length ? await Ward.insertMany(wardsToInsert) : [];
     console.log(`✅ Successfully seeded ${wards.length} wards`);
+
+    const existingWardDistrictIds = new Set(wards.map((ward) => ward.district.toString()));
+    const fallbackWards = [];
+
+    for (const district of districts) {
+      if (!existingWardDistrictIds.has(district._id.toString())) {
+        const prefix = (district.code || district.name)
+          .replace(/[^A-Z]/gi, '')
+          .slice(0, 3)
+          .toUpperCase() || 'WRD';
+
+        fallbackWards.push({
+          name: `${district.name} Ward`,
+          code: `${prefix}01`,
+          type: 'ward',
+          district: district._id,
+          population: 0,
+          area: 0,
+          coordinates: district.coordinates || { latitude: 0, longitude: 0 },
+          pinCode: '000000',
+          isActive: true
+        });
+      }
+    }
+
+    let fallbackWardsInserted = [];
+    if (fallbackWards.length) {
+      fallbackWardsInserted = await Ward.insertMany(fallbackWards);
+      wards.push(...fallbackWardsInserted);
+      console.log(`✅ Added fallback wards for ${fallbackWardsInserted.length} districts`);
+    }
+
+    await Promise.all(districts.map((district) => {
+      const districtWardIds = wards
+        .filter((ward) => ward.district.toString() === district._id.toString())
+        .map((ward) => ward._id);
+      return District.updateOne({ _id: district._id }, { $set: { wards: districtWardIds } });
+    }));
 
     // Create indexes for better performance
     console.log('🔧 Creating indexes...');

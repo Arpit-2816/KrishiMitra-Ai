@@ -5,6 +5,7 @@ import { useAuth } from './contexts/AuthContext'
 // Layout Components
 import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
+import ChatbotWidget from './components/layout/ChatbotWidget'
 
 // Pages
 import Home from './pages/Home'
@@ -49,6 +50,7 @@ const Layout = ({ children }) => {
         {children}
       </main>
       <Footer />
+      <ChatbotWidget />
     </div>
   )
 }

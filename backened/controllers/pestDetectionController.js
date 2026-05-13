@@ -1,136 +1,136 @@
+import mongoose from 'mongoose'
+import PestDetection from '../models/PestDetection.js'
+import PestDetectionService from '../services/pestDetectionService.js'
+
+const detectionService = new PestDetectionService()
+
+const buildDetectionRecord = ({ userId, cropType, affectedArea, symptoms, weather, infestation, imageUrl, analysis, state, district, ward }) => {
+  const severity = analysis.severity || 'medium'
+  const risk = severity === 'critical' ? 'critical' : severity === 'high' ? 'high' : 'medium'
+  const urgency = severity === 'critical' || severity === 'high' ? 'urgent' : 'routine'
+
+  return {
+    user: userId,
+    crop: cropType,
+    imageData: {
+      url: imageUrl,
+      originalName: null,
+      path: imageUrl,
+      mimeType: 'image/jpeg'
+    },
+    detectedPests: [
+      {
+        name: analysis.diseaseName,
+        scientificName: analysis.diseaseType,
+        severity: severity,
+        confidence: analysis.confidence,
+        description: analysis.summary,
+        symptoms: analysis.symptoms,
+        affectedArea: affectedArea || 'leaf'
+      }
+    ],
+    recommendations: {
+      immediate: analysis.recommendations.immediate,
+      shortTerm: analysis.recommendations.shortTerm,
+      longTerm: analysis.recommendations.prevention,
+      treatments: analysis.recommendations.immediate.map((item) => ({ name: item, dosage: '', application: '', timing: '', precautions: [] })),
+      prevention: analysis.recommendations.prevention,
+      monitoring: []
+    },
+    environmentalFactors: {
+      weather,
+      season: null,
+      irrigation: null,
+      previousInfestation: infestation === 'heavy' || infestation === 'moderate'
+    },
+    riskAssessment: {
+      overallRisk: risk,
+      yieldImpact: severity === 'critical' ? 'Very High' : severity === 'high' ? 'High' : 'Medium',
+      spreadRisk: severity === 'critical' ? 'high' : severity === 'high' ? 'high' : 'medium',
+      urgency
+    },
+    location: {
+      state: state && mongoose.Types.ObjectId.isValid(state) ? state : undefined,
+      district: district && mongoose.Types.ObjectId.isValid(district) ? district : undefined,
+      ward: ward && mongoose.Types.ObjectId.isValid(ward) ? ward : undefined
+    },
+    detectionDate: new Date(),
+    followUpRequired: analysis.followUp?.followUpRequired || false,
+    followUpDate: analysis.followUp?.urgency === 'urgent' ? new Date(Date.now() + 3 * 24 * 60 * 60 * 1000) : undefined,
+    notes: analysis.summary
+  }
+}
+
 const detectPest = async (req, res) => {
   try {
-    // In production, this would use ML model for image analysis
-    // For now, return mock detection data
-    const { cropType, affectedArea, symptoms, weather, infestation } = req.body
-
-    // Mock pest database
-    const pestDB = {
-      rice: {
-        name: 'Brown Plant Hopper',
-        sci: 'Nilaparvata lugens',
-        sev: 'High',
-        risk: 'Very High',
-        loss: '30-40%',
-        treat: [
-          'Imidacloprid 17.8% SL @ 0.5ml/L',
-          'Thiamethoxam 25% WG @ 0.2g/L',
-          'Install light traps',
-          'Proper water management'
-        ],
-        quick: 'Spray immediately. Drain water 2-3 days. Remove infested plants.'
-      },
-      tomato: {
-        name: 'Fruit Borer',
-        sci: 'Helicoverpa armigera',
-        sev: 'Very High',
-        risk: 'High',
-        loss: '40-60%',
-        treat: [
-          'Emamectin Benzoate 5% @ 0.4g/L',
-          'Spinosad 45% SC @ 0.3ml/L',
-          'Pheromone traps @ 5/acre',
-          'Remove infested fruits'
-        ],
-        quick: 'Critical! Spray at dusk. Check fruits daily. Bury damaged fruits.'
-      },
-      cotton: {
-        name: 'Bollworm',
-        sci: 'Helicoverpa armigera',
-        sev: 'Very High',
-        risk: 'High',
-        loss: '50-70%',
-        treat: [
-          'Chlorantraniliprole 18.5% @ 0.3ml/L',
-          'Profenofos 50% EC @ 2ml/L',
-          'Pheromone traps',
-          'Release Chrysoperla'
-        ],
-        quick: 'Emergency! Spray at flower stage. Daily monitoring. Handpick larvae.'
-      },
-      wheat: {
-        name: 'Aphid',
-        sci: 'Rhopalosiphum padi',
-        sev: 'Medium',
-        risk: 'High',
-        loss: '20-30%',
-        treat: [
-          'Dimethoate 30% EC @ 2ml/L',
-          'Imidacloprid @ 0.5ml/L',
-          'Neem oil 3%',
-          'Conserve ladybird beetles'
-        ],
-        quick: 'Spray water jet. Apply neem pesticide. Monitor for ants.'
-      },
-      maize: {
-        name: 'Fall Armyworm',
-        sci: 'Spodoptera frugiperda',
-        sev: 'Very High',
-        risk: 'High',
-        loss: '35-50%',
-        treat: [
-          'Chlorantraniliprole @ 0.4ml/L',
-          'Emamectin Benzoate @ 0.4g/L',
-          'Spinosad @ 0.5ml/L',
-          'Remove egg masses'
-        ],
-        quick: 'Inspect whorl daily. Apply sand/ash. Use pheromone traps.'
-      }
-    }
-
-    const pest = pestDB[cropType] || {
-      name: 'Common Pest',
-      sci: 'Multiple species',
-      sev: 'Medium',
-      risk: 'Medium',
-      loss: '15-25%',
-      treat: [
-        'Consult agricultural officer',
-        'Organic pesticide',
-        'Field sanitation',
-        'Regular monitoring'
-      ],
-      quick: 'Take photos. Remove affected parts. Maintain hygiene.'
-    }
-
-    // Calculate confidence based on inputs
-    let confidence = 75 + Math.floor(Math.random() * 20)
-    if (symptoms) confidence += 5
-    if (req.file) confidence += 5
-    confidence = Math.min(98, confidence)
-
-    const detection = {
-      id: Date.now(),
+    const {
       cropType,
       affectedArea,
       symptoms,
       weather,
       infestation,
-      pest: {
-        name: pest.name,
-        sci: pest.sci,
-        sev: pest.sev,
-        risk: pest.risk,
-        loss: pest.loss,
-        treat: pest.treat,
-        quick: pest.quick
-      },
-      confidence,
-      timestamp: new Date().toISOString(),
-      imageUrl: req.file ? `/uploads/pest_${Date.now()}.jpg` : null
+      state,
+      district,
+      ward
+    } = req.body
+
+    if (!cropType) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide the crop type for analysis.'
+      })
     }
 
-    res.status(200).json({
-      success: true,
-      data: detection,
-      message: 'Pest detection completed successfully'
+    const imageUrl = req.body.photo
+    if (!imageUrl) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please upload a crop image for analysis.'
+      })
+    }
+
+    const analysis = await detectionService.analyzeCropImage({
+      imageUrl,
+      cropType,
+      symptoms,
+      weather,
+      infestation
     })
 
+    let savedRecord = null
+    if (req.user) {
+      const recordData = buildDetectionRecord({
+        userId: req.user.id,
+        cropType,
+        affectedArea,
+        symptoms,
+        weather,
+        infestation,
+        imageUrl,
+        state,
+        district,
+        ward,
+        analysis
+      })
+
+      savedRecord = await PestDetection.create(recordData)
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        analysis,
+        historySaved: Boolean(savedRecord),
+        recordId: savedRecord?._id,
+        imageUrl
+      },
+      message: 'AI-based crop disease detection completed successfully.'
+    })
   } catch (error) {
     console.error('Pest detection error:', error)
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
-      message: 'Internal server error',
+      message: 'Internal server error while analyzing the crop image.',
       error: error.message
     })
   }
@@ -138,44 +138,37 @@ const detectPest = async (req, res) => {
 
 const getDetectionHistory = async (req, res) => {
   try {
-    const { userId, cropType, limit = 10 } = req.query
+    const requestedUserId = req.user?.id || req.params.userId
+    const limit = parseInt(req.query.limit, 10) || 20
 
-    // In production, fetch from database
-    // For now, return mock history
-    const history = [
-      {
-        id: 1,
-        userId: '12345678901',
-        cropType: 'rice',
-        pestName: 'Brown Plant Hopper',
-        confidence: 92.3,
-        severity: 'High',
-        timestamp: '2024-01-15T10:30:00Z',
-        imageUrl: '/uploads/pest_1.jpg'
-      },
-      {
-        id: 2,
-        userId: '12345678901',
-        cropType: 'tomato',
-        pestName: 'Fruit Borer',
-        confidence: 88.7,
-        severity: 'Very High',
-        timestamp: '2024-01-10T14:20:00Z',
-        imageUrl: '/uploads/pest_2.jpg'
-      }
-    ]
+    if (!requestedUserId) {
+      return res.status(400).json({
+        success: false,
+        message: 'User ID is required to fetch detection history.'
+      })
+    }
 
-    res.status(200).json({
+    if (!mongoose.Types.ObjectId.isValid(requestedUserId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid user ID provided.'
+      })
+    }
+
+    const history = await PestDetection.find({ user: requestedUserId })
+      .sort({ detectionDate: -1 })
+      .limit(limit)
+
+    return res.status(200).json({
       success: true,
       data: history,
-      message: 'Detection history retrieved successfully'
+      message: 'Detection history retrieved successfully.'
     })
-
   } catch (error) {
     console.error('Get detection history error:', error)
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
-      message: 'Internal server error',
+      message: 'Internal server error while fetching detection history.',
       error: error.message
     })
   }
@@ -183,21 +176,28 @@ const getDetectionHistory = async (req, res) => {
 
 const saveDetection = async (req, res) => {
   try {
-    const detectionData = req.body
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication required to save detection records.'
+      })
+    }
 
-    // In production, save to database
-    // For now, just return success
-    res.status(201).json({
-      success: true,
-      data: { id: Date.now(), ...detectionData },
-      message: 'Detection saved successfully'
+    const record = await PestDetection.create({
+      user: req.user.id,
+      ...req.body
     })
 
+    return res.status(201).json({
+      success: true,
+      data: record,
+      message: 'Detection saved successfully.'
+    })
   } catch (error) {
     console.error('Save detection error:', error)
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
-      message: 'Internal server error',
+      message: 'Internal server error while saving detection record.',
       error: error.message
     })
   }
@@ -207,7 +207,6 @@ const getPestDatabase = async (req, res) => {
   try {
     const { cropType } = req.query
 
-    // Return comprehensive pest database
     const pestDatabase = {
       rice: [
         {
@@ -254,17 +253,16 @@ const getPestDatabase = async (req, res) => {
 
     const pests = cropType ? pestDatabase[cropType] || [] : Object.values(pestDatabase).flat()
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       data: pests,
-      message: 'Pest database retrieved successfully'
+      message: 'Pest database retrieved successfully.'
     })
-
   } catch (error) {
     console.error('Get pest database error:', error)
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
-      message: 'Internal server error',
+      message: 'Internal server error while fetching pest database.',
       error: error.message
     })
   }

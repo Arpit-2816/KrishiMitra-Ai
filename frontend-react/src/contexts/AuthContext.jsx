@@ -247,12 +247,17 @@ export const AuthProvider = ({ children }) => {
     ]
   }
 
+  const updateUser = (updatedUser) => {
+    setUser(updatedUser)
+  }
+
   const value = {
     user,
     token,
     login,
     signup,
     logout,
+    updateUser,
     loading
   }
 

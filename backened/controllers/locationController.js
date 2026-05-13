@@ -1,6 +1,39 @@
+import mongoose from 'mongoose';
 import State from '../models/State.js';
 import District from '../models/District.js';
 import Ward from '../models/Ward.js';
+
+const isValidObjectId = (value) => mongoose.Types.ObjectId.isValid(value);
+
+const findStateByIdentifier = async (identifier) => {
+  if (!identifier) return null;
+  if (isValidObjectId(identifier)) {
+    const state = await State.findById(identifier);
+    if (state) return state;
+  }
+
+  return await State.findOne({
+    $or: [
+      { name: identifier },
+      { code: identifier.toUpperCase() }
+    ]
+  });
+};
+
+const findDistrictByIdentifier = async (identifier) => {
+  if (!identifier) return null;
+  if (isValidObjectId(identifier)) {
+    const district = await District.findById(identifier);
+    if (district) return district;
+  }
+
+  return await District.findOne({
+    $or: [
+      { name: identifier },
+      { code: identifier.toUpperCase() }
+    ]
+  });
+};
 
 // @desc    Get all states
 // @route   GET /api/locations/states
@@ -53,11 +86,11 @@ const getStates = async (req, res) => {
 // @access  Public
 const getDistrictsByState = async (req, res) => {
   try {
-    const { stateId } = req.params;
+        const { stateId } = req.params;
     const { search, page = 1, limit = 50 } = req.query;
     
-    // Validate state exists
-    const state = await State.findById(stateId);
+    // Validate state exists by id, name, or code
+    const state = await findStateByIdentifier(stateId);
     if (!state) {
       return res.status(404).json({
         success: false,
@@ -67,7 +100,7 @@ const getDistrictsByState = async (req, res) => {
     
     // Build query
     let query = { 
-      state: stateId,
+      state: state._id,
       isActive: true 
     };
     
@@ -120,18 +153,20 @@ const getWardsByDistrict = async (req, res) => {
     const { districtId } = req.params;
     const { search, type, page = 1, limit = 50 } = req.query;
     
-    // Validate district exists
-    const district = await District.findById(districtId).populate('state', 'name code');
+    // Validate district exists by id, name, or code
+    const district = await findDistrictByIdentifier(districtId);
     if (!district) {
       return res.status(404).json({
         success: false,
         message: 'District not found'
       });
     }
+
+    await district.populate('state', 'name code');
     
     // Build query
     let query = { 
-      district: districtId,
+      district: district._id,
       isActive: true 
     };
     

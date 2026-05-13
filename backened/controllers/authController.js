@@ -1,6 +1,32 @@
+import mongoose from 'mongoose';
 import User from '../models/User.js';
+import State from '../models/State.js';
+import District from '../models/District.js';
+import Ward from '../models/Ward.js';
 import { generateToken } from '../middlewares/auth.js';
 import { validationResult } from 'express-validator';
+
+const isValidObjectId = (value) => mongoose.Types.ObjectId.isValid(value);
+
+const findLocationDoc = async (identifier, Model) => {
+  if (!identifier) return null;
+  if (isValidObjectId(identifier)) {
+    const doc = await Model.findById(identifier);
+    if (doc) return doc;
+  }
+
+  return await Model.findOne({
+    $or: [
+      { name: identifier },
+      { code: identifier.toUpperCase() }
+    ]
+  });
+};
+
+const resolveLocationName = async (identifier, Model) => {
+  const doc = await findLocationDoc(identifier, Model);
+  return doc ? doc.name : null;
+};
 
 // @desc    Register a new user
 // @route   POST /api/auth/register
@@ -24,6 +50,10 @@ const register = async (req, res) => {
 
     console.log('[Register] Processing registration for:', { name, phone_no });
 
+    const resolvedState = await resolveLocationName(state, State);
+    const resolvedDistrict = await resolveLocationName(district, District);
+    const resolvedWard = await resolveLocationName(ward, Ward);
+
     // Check if user already exists
     const existingUser = await User.findOne({ phone_no });
     if (existingUser) {
@@ -40,9 +70,9 @@ const register = async (req, res) => {
       phone_no,
       password,
       profile: {
-        state,
-        district,
-        ward
+        state: resolvedState || state,
+        district: resolvedDistrict || district,
+        ward: resolvedWard || ward
       }
     });
 
@@ -215,29 +245,47 @@ const updateProfile = async (req, res) => {
 
     const {
       name,
-      profile: {
-        location,
-        farmSize,
-        crops,
-        bio,
-        state,
-        district,
-        ward
-      },
-      farmHistory
+      profile = {},
+      farmHistory,
+      state,
+      district,
+      ward,
+      location,
+      farmSize,
+      crops,
+      bio
     } = req.body;
+
+    const {
+      location: profileLocation,
+      farmSize: profileFarmSize,
+      crops: profileCrops,
+      bio: profileBio,
+      state: profileState,
+      district: profileDistrict,
+      ward: profileWard
+    } = profile;
 
     // Build update object
     const updateFields = {};
     
     if (name) updateFields.name = name;
-    if (location) updateFields['profile.location'] = location;
-    if (farmSize) updateFields['profile.farmSize'] = farmSize;
-    if (crops) updateFields['profile.crops'] = crops;
-    if (bio) updateFields['profile.bio'] = bio;
-    if (state) updateFields['profile.state'] = state;
-    if (district) updateFields['profile.district'] = district;
-    if (ward) updateFields['profile.ward'] = ward;
+    if (profileLocation || location) updateFields['profile.location'] = profileLocation || location;
+    if (profileFarmSize || farmSize) updateFields['profile.farmSize'] = profileFarmSize || farmSize;
+    if (profileCrops || crops) updateFields['profile.crops'] = profileCrops || crops;
+    if (profileBio || bio) updateFields['profile.bio'] = profileBio || bio;
+    if (profileState || state) {
+      const resolvedStateName = await resolveLocationName(profileState || state, State);
+      updateFields['profile.state'] = resolvedStateName || profileState || state;
+    }
+    if (profileDistrict || district) {
+      const resolvedDistrictName = await resolveLocationName(profileDistrict || district, District);
+      updateFields['profile.district'] = resolvedDistrictName || profileDistrict || district;
+    }
+    if (profileWard || ward) {
+      const resolvedWardName = await resolveLocationName(profileWard || ward, Ward);
+      updateFields['profile.ward'] = resolvedWardName || profileWard || ward;
+    }
     if (farmHistory) updateFields.farmHistory = farmHistory;
 
     const user = await User.findByIdAndUpdate(
