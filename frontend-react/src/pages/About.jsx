@@ -3,23 +3,29 @@ import React from 'react'
 const About = () => {
   const teamMembers = [
     {
-      name: "Dr. Rajesh Kumar",
-      role: "Chief Agricultural Scientist",
-      image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=300&auto=format&fit=crop",
-      description: "20+ years of experience in agricultural research and AI applications"
+      name: "Ms Shivani Kumari",
+      role: "Chief Executive Officer",
+      image: "../src/assets/images/hero/shivga.jpeg",
+      description: "2+ years of experience in agricultural research and AI applications"
     },
     {
-      name: "Sunita Devi",
+      name: "Ms Shreya Dwivedi",
       role: "Lead Data Scientist",
-      image: "https://images.unsplash.com/photo-1494790108755-2616b332c1ca?q=80&w=300&auto=format&fit=crop",
+      image: "../src/assets/images/hero/dwivedi.jpeg",
       description: "Specializing in machine learning for crop yield prediction"
     },
     {
-      name: "Gurpreet Singh",
+      name: "Mr Piyush Bopche",
       role: "Senior Agricultural Engineer",
-      image: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=300&auto=format&fit=crop",
+      image: "../src/assets/images/hero/bopche.jpeg",
       description: "Expert in precision farming and irrigation systems"
-    }
+    },
+    {
+      name: "Ms Rimjhim Kumari",
+      role: "Lead Machine Learning Engineer",
+      image: "../src/assets/images/hero/kumari.jpeg",
+      description: "Specializing in machine learning"
+    },
   ]
 
   const achievements = [
@@ -217,7 +223,7 @@ const About = () => {
                 <img
                   src={member.image}
                   alt={member.name}
-                  className="w-32 h-32 rounded-full mx-auto mb-4 object-cover"
+                  className="w-32 h-32 rounded-full mx-auto mb-2  object-cover object-top"
                 />
                 <h3 className="text-xl font-bold text-gray-900 mb-2">{member.name}</h3>
                 <p className="text-primary-600 font-medium mb-3">{member.role}</p>
